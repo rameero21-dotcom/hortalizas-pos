@@ -99,7 +99,16 @@ class TicketPrintOrchestrator {
       if (!conectado) return false;
 
       var huboExito = true;
-      for (var copia = 0; copia < 1 + copiasExtra; copia++) {
+      final totalCopias = 1 + copiasExtra;
+      for (var copia = 0; copia < totalCopias; copia++) {
+        // Cada copia termina con su propio corte de papel: la cuchilla
+        // de estas impresoras es un motor físico que tarda un rato en
+        // terminar el corte, y si la copia siguiente le llega mientras
+        // todavía está cortando, la impresora la ignora directamente
+        // (un usuario reportó justo esto: el ticket con QR salía bien,
+        // pero la copia extra nunca aparecía). Esta pausa le da tiempo
+        // a terminar antes de mandarle la próxima.
+        if (copia > 0) await Future.delayed(const Duration(milliseconds: 800));
         final bytes = await TicketGeneratorService.generarTicketVenta(venta, incluirQr: copia == 0);
         final ok = await ImpresoraBluetoothService.imprimir(bytes);
         huboExito = huboExito && ok;
