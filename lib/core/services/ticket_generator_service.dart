@@ -67,8 +67,16 @@ class TicketGeneratorService {
         // entra, la impresora tira el resto como texto suelto en vez
         // del código. Como imagen no hay ese límite: solo depende del
         // ancho del papel.
+        //
+        // Se manda con "imageRaster" (comando GS v 0) en vez de "image"
+        // (comando ESC *, column format): un usuario reportó que la
+        // impresora se quedaba a mitad de camino justo después de
+        // mandar la imagen (cortaba el papel y abortaba el resto del
+        // trabajo, QR y segunda copia incluidos) — GS v 0 es el comando
+        // de imagen más viejo y más compatible con impresoras clon
+        // baratas, que a veces no soportan bien el formato por columnas.
         final imagenQr = _generarImagenQr(qrPayload);
-        bytes += generator.image(imagenQr);
+        bytes += generator.imageRaster(imagenQr);
       } catch (_) {
         // Si por lo que sea no se pudo generar la imagen, mejor
         // seguir sin el QR que arruinar el resto del ticket.
@@ -89,8 +97,17 @@ class TicketGeneratorService {
 
     const escala = 3; // cuántos píxeles ocupa cada "módulo" del QR
     const margen = 2; // módulos de margen blanco alrededor
+    // Una venta con muchos productos (o nombres largos) agranda el
+    // payload del QR, que a su vez necesita más "módulos" para
+    // codificarlo — sin un límite, esa imagen podría terminar siendo
+    // más ancha que el papel (o el buffer) de una impresora angosta
+    // (58mm = 384 puntos). 350px deja margen de sobra incluso para esas.
+    const anchoMaximoPx = 350;
     final ladoModulos = qrImage.moduleCount + margen * 2;
-    final ladoPixeles = ladoModulos * escala;
+    final ladoPixelesSinLimite = ladoModulos * escala;
+    final ladoPixeles =
+        ladoPixelesSinLimite > anchoMaximoPx ? anchoMaximoPx : ladoPixelesSinLimite;
+    final escalaReal = ladoPixeles / ladoModulos;
 
     final imagen = img.Image(width: ladoPixeles, height: ladoPixeles);
     img.fill(imagen, color: img.ColorRgb8(255, 255, 255));
@@ -98,14 +115,16 @@ class TicketGeneratorService {
     for (var x = 0; x < qrImage.moduleCount; x++) {
       for (var y = 0; y < qrImage.moduleCount; y++) {
         if (qrImage.isDark(y, x)) {
-          final px0 = (x + margen) * escala;
-          final py0 = (y + margen) * escala;
+          final px0 = ((x + margen) * escalaReal).round();
+          final py0 = ((y + margen) * escalaReal).round();
+          final px1 = ((x + margen + 1) * escalaReal).round() - 1;
+          final py1 = ((y + margen + 1) * escalaReal).round() - 1;
           img.fillRect(
             imagen,
             x1: px0,
             y1: py0,
-            x2: px0 + escala - 1,
-            y2: py0 + escala - 1,
+            x2: px1 < px0 ? px0 : px1,
+            y2: py1 < py0 ? py0 : py1,
             color: img.ColorRgb8(0, 0, 0),
           );
         }
