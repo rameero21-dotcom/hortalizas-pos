@@ -105,8 +105,16 @@ class TicketGeneratorService {
     const anchoMaximoPx = 350;
     final ladoModulos = qrImage.moduleCount + margen * 2;
     final ladoPixelesSinLimite = ladoModulos * escala;
-    final ladoPixeles =
+    final ladoPixelesClamp =
         ladoPixelesSinLimite > anchoMaximoPx ? anchoMaximoPx : ladoPixelesSinLimite;
+    // El ancho tiene que ser múltiplo de 8: esc_pos_utils_plus (la
+    // función que arma el raster para imageRaster) tiene un bug real
+    // cuando no lo es — intenta agregar relleno a una lista de tamaño
+    // fijo, lo que tira una excepción. Como esa excepción queda
+    // atrapada más arriba (para no arruinar el resto del ticket si algo
+    // sale mal generando el QR), el efecto era que el QR se salteaba
+    // entero y en silencio, sin imprimir nada ni avisar.
+    final ladoPixeles = (ladoPixelesClamp ~/ 8).clamp(1, 1 << 30) * 8;
     final escalaReal = ladoPixeles / ladoModulos;
 
     final imagen = img.Image(width: ladoPixeles, height: ladoPixeles);
