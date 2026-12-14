@@ -252,7 +252,14 @@ jobs:
         continue-on-error: true
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
-          CL: "/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
+          # /wd4238: el runner de Windows de GitHub Actions actualizo su
+          # version de Visual Studio, y el codigo C++ del plugin oficial
+          # firebase_auth (no es codigo nuestro, y windows/ no esta
+          # versionado) empezo a generar el warning C4238 ("nonstandard
+          # extension used: class rvalue used as lvalue") con esa
+          # version mas nueva del compilador — y el build lo trata como
+          # error (/WX), rompiendo toda la compilacion de Windows.
+          CL: "/D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS /wd4238"
 
       - name: Guardar log de error para diagnostico (si fallo)
         if: steps.build_windows.outcome == 'failure'
